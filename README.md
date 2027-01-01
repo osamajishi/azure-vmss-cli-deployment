@@ -1,95 +1,71 @@
-# Azure Virtual Machine Scale Sets (VMSS) Flexible Orchestration & Lifecycle Management 
+# Deploying and Scaling an Azure Virtual Machine Scale Set with Azure CLI
 
-A step-by-step implementation guide detailing the deployment, scaling, instance inspection, and lifecycle operations (stopping, deallocating, starting) on an Azure Virtual Machine Scale Set (myScaleSet) configured in Flexible orchestration mode.
+## Objective
 
----
+Create a virtual machine scale set in Flexible orchestration mode with Azure CLI, scale its capacity out, and manage the instance lifecycle by stopping, deallocating, and starting instances.
 
-## 1. Architecture & Provisioned Resources
+## Resources Created
 
-All infrastructure was deployed in the East US region under a dedicated resource group.
+- Virtual machine scale set `myScaleSet` in East US, Standard B2s, Ubuntu 22.04 LTS, Flexible orchestration mode
+- Instances `myScaleSet_7a500c3e`, `myScaleSet_87a9f4db`, and `myScaleSet_ed70ab23`
+- Load balancer `myScaleSetLB` with public IP address `myScaleSetLBPublicIP`
+- Virtual network `myScaleSetVNET` with address space `10.0.0.0/16` and subnet `myScaleSetSubnet` (`10.0.0.0/24`)
+- Network security group `myScaleSetNSG` with an inbound SSH rule on port 22
+- Network interfaces and OS disks for the scale set instances
 
-* Virtual machine scale set: myScaleSet - Standard_B2s VM SKU, Ubuntu 22.04 LTS (jammy), Flexible orchestration mode, manual upgrade policy
-* Load balancer: myScaleSetLB - Standard regional SKU with frontend IP configuration (myScaleSetLBPublicIP: 20.172.240.254), backend address pool (myScaleSetLBBEPool), port 80 load balancing rule, and port 22 inbound NAT rules
-* Network security group: myScaleSetNSG - Ingress security boundary with default-allow-ssh (priority 1000) allowing TCP port 22
-* Virtual network: myScaleSetVNET - CIDR 10.0.0.0/16 with subnet myScaleSetSubnet (10.0.0.0/24)
-* Individual flexible instances: myScaleSet_7a500c3e, myScaleSet_87a9f4db, myScaleSet_ed70ab23 - Each provisioned with a 30 GB Standard_LRS OS disk and dedicated network interface bound to the backend pool
+![Resource group resources](images/01-resource-group-resources.png)
 
-![Resource Group Inventory](resources.png)
+## Implementation
 
-*Resource group overview showing all deployed VMSS, compute, networking, and load balancer infrastructure.*
+### 1. Create the virtual machine scale set
 
----
+Created `myScaleSet` with Azure CLI in Flexible orchestration mode, using Standard B2s instances, the Ubuntu 22.04 LTS image, generated SSH keys, and Standard LRS storage.
 
-## 2. Step-by-Step Implementation
+![Create virtual machine scale set](images/02-create-virtual-machine-scale-set.png)
 
-### Step 1: Create the Virtual Machine Scale Set in Flexible Mode
+### 2. List the initial instances
 
-Provisioned the VMSS named myScaleSet using Azure CLI with Flexible orchestration mode, Standard_B2s compute sizing, Ubuntu 22.04 LTS image, generated SSH keys, and the admin username azureuser.
+Listed the virtual machines in table format to confirm the first two instances, `myScaleSet_7a500c3e` and `myScaleSet_87a9f4db`, in East US.
 
-![Create VMSS](cli-create-vmss.png)
+![List initial instances](images/03-list-initial-instances.png)
 
-*Creating the flexible scale set via Azure CLI.*
+### 3. Scale out the capacity
 
----
+Scaled `myScaleSet` out to a capacity of 3 instances with Azure CLI.
 
-### Step 2: List Initial Scale Set Instances
+![Scale out capacity](images/04-scale-out-capacity.png)
 
-Listed the deployed virtual machine instances associated with the resource group in table format to verify provisioning states and instance names (myScaleSet_7a500c3e, myScaleSet_87a9f4db).
+### 4. Verify the scaled instances
 
-![List Initial VMSS Instances](list-vmss-cli.png)
+Listed the virtual machines again and confirmed the third instance, `myScaleSet_ed70ab23`, alongside the existing two instances.
 
-*Listing the initially provisioned scale set instances.*
+![List scaled instances](images/05-list-scaled-instances.png)
 
----
+### 5. Stop the scale set instances
 
-### Step 3: Scale Out the VMSS Capacity
+Stopped the scale set instances with Azure CLI. The instances showed a Stopped status in the Azure Portal.
 
-Scaled the capacity of myScaleSet out to 3 instances using Azure CLI to validate elastic scaling capability.
+![Stop scale set instances](images/06-stop-scale-set-instances.png)
 
-![Scale VMSS Capacity](cli-change-capacity.png)
+### 6. Deallocate an instance
 
-*Scaling the VMSS capacity to 3 instances via CLI.*
+Deallocated instance `myScaleSet_7a500c3e` to release its compute resources. Its status changed to Stopped (deallocated).
 
----
+![Deallocate instance](images/07-deallocate-instance.png)
 
-### Step 4: Verify Scaled Instance Inventory
+### 7. Start the scale set instances
 
-Re-queried the compute instances in the resource group via CLI to verify that the third instance (myScaleSet_ed70ab23) was created alongside the existing instances.
+Started `myScaleSet` again with Azure CLI to return the instances to a Running state.
 
-![List Scaled Instances](list-ss-new-capacity.png)
+![Start scale set instances](images/08-start-scale-set-instances.png)
 
-*Verifying the 3 instances running in the East US region.*
+## Validation
 
----
+The instance list confirmed three instances after scaling out, the portal showed the instances Stopped after the stop operation and Stopped (deallocated) for the deallocated instance, and all three instances returned to Running with Succeeded provisioning state after the start operation.
 
-### Step 5: Power Off Scale Set Instances
+## Key Learnings
 
-Executed a stop operation across the scale set instances to transition running virtual machines into a stopped (powered off) state.
-
-![Stop VMSS](stop-vm.png)
-
-*Stopping the scale set instances while monitoring status in the Azure Portal.*
-
----
-
-### Step 6: Deallocate Individual Instance to Release Compute
-
-Executed a targeted deallocation on instance myScaleSet_7a500c3e to release dedicated compute resources and prevent ongoing compute charges while other instances remained stopped.
-
-![Deallocate Instance](deallocate-vm.png)
-
-*Deallocating myScaleSet_7a500c3e and confirming Stopped (deallocated) status in the portal.*
-
----
-
-### Step 7: Restart the VMSS Fleet
-
-Initiated a start command across the scale set to power on the instances and return all nodes (myScaleSet_7a500c3e, myScaleSet_87a9f4db, myScaleSet_ed70ab23) to a healthy Running state.
-
-![Start VMSS](start-vmss.png)
-
-*Starting all instances and confirming Running status and Succeeded provisioning state.*
-
-
-
-
+- Creating a Flexible orchestration virtual machine scale set with Azure CLI
+- Scaling scale set capacity out and verifying the new instance
+- Load balancer, virtual network, and network security group resources created with a scale set
+- Stopping, deallocating, and starting scale set instances
